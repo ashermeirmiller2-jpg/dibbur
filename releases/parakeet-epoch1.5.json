@@ -1,0 +1,17 @@
+{
+  "name": "Parakeet Epoch 1.5 (Yeshivish/HE/EN)",
+  "archiveName": "dibbur-parakeet-epoch1.5-int8.tar.bz2",
+  "totalBytes": 489037398,
+  "parts": [
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part00",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part01",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part02",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part03",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part04",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part05",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part06",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part07",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part08",
+    "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/model-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2.part09"
+  ]
+}

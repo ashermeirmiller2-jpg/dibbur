@@ -87,40 +87,91 @@ class ModelManager(private val context: Context) {
 
     suspend fun downloadModel(
         url: String,
-        modelLabel: String = "Parakeet TDT 0.6B v3 (INT8)",
+        modelLabel: String = "Parakeet Epoch 1.5 (Yeshivish/HE/EN)",
     ): Result<ParakeetModelFiles> = withContext(Dispatchers.IO) {
         runCatching {
-            _status.value = ModelStatus.Downloading(0L, 620L * 1024 * 1024, "Connecting…")
+            _status.value = ModelStatus.Downloading(0L, 500L * 1024 * 1024, "Connecting…")
 
             val tempArchive = File(context.cacheDir, "parakeet_download.tmp")
             if (tempArchive.exists()) tempArchive.delete()
 
-            val request = Request.Builder().url(url).build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IllegalStateException("Download failed (HTTP ${response.code})")
-                }
-                val body = response.body ?: throw IllegalStateException("Empty download body")
-                val totalBytes = body.contentLength().takeIf { it > 0L } ?: (465L * 1024 * 1024)
-                var downloaded = 0L
+            val trimmedUrl = url.trim()
+            var effectiveLabel = modelLabel
+            var archiveHint = trimmedUrl
 
-                body.byteStream().use { input ->
-                    FileOutputStream(tempArchive).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        var lastEmit = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmit >= 120L || downloaded >= totalBytes) {
-                                _status.value = ModelStatus.Downloading(
-                                    downloadedBytes = downloaded,
-                                    totalBytes = totalBytes,
-                                    stage = "Downloading model…",
-                                )
-                                lastEmit = now
+            if (trimmedUrl.lowercase().endsWith(".json")) {
+                val manifestReq = Request.Builder().url(trimmedUrl).build()
+                val manifestJson = client.newCall(manifestReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        throw IllegalStateException("Manifest download failed (HTTP ${resp.code})")
+                    }
+                    org.json.JSONObject(resp.body?.string().orEmpty())
+                }
+                effectiveLabel = manifestJson.optString("name", modelLabel)
+                archiveHint = manifestJson.optString("archiveName", "model.tar.bz2")
+                val totalBytes = manifestJson.optLong("totalBytes", 500L * 1024 * 1024)
+                val partsArr = manifestJson.getJSONArray("parts")
+                var downloaded = 0L
+                var lastEmit = 0L
+
+                FileOutputStream(tempArchive).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    for (i in 0 until partsArr.length()) {
+                        val partUrl = partsArr.getString(i)
+                        val partReq = Request.Builder().url(partUrl).build()
+                        client.newCall(partReq).execute().use { response ->
+                            if (!response.isSuccessful) {
+                                throw IllegalStateException("Part ${i + 1} failed (HTTP ${response.code})")
+                            }
+                            val body = response.body ?: throw IllegalStateException("Empty part ${i + 1}")
+                            body.byteStream().use { input ->
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    downloaded += read
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastEmit >= 120L || downloaded >= totalBytes) {
+                                        _status.value = ModelStatus.Downloading(
+                                            downloadedBytes = downloaded,
+                                            totalBytes = totalBytes.coerceAtLeast(downloaded),
+                                            stage = "Downloading Parakeet Epoch 1.5…",
+                                        )
+                                        lastEmit = now
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val request = Request.Builder().url(trimmedUrl).build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Download failed (HTTP ${response.code})")
+                    }
+                    val body = response.body ?: throw IllegalStateException("Empty download body")
+                    val totalBytes = body.contentLength().takeIf { it > 0L } ?: (465L * 1024 * 1024)
+                    var downloaded = 0L
+
+                    body.byteStream().use { input ->
+                        FileOutputStream(tempArchive).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var lastEmit = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmit >= 120L || downloaded >= totalBytes) {
+                                    _status.value = ModelStatus.Downloading(
+                                        downloadedBytes = downloaded,
+                                        totalBytes = totalBytes,
+                                        stage = "Downloading model…",
+                                    )
+                                    lastEmit = now
+                                }
                             }
                         }
                     }
@@ -128,14 +179,14 @@ class ModelManager(private val context: Context) {
             }
 
             _status.value = ModelStatus.Downloading(1L, 1L, "Extracting Parakeet weights…")
-            extractArchiveIntoModels(tempArchive, url)
+            extractArchiveIntoModels(tempArchive, archiveHint)
             tempArchive.delete()
 
             val files = findModelFiles(modelsRoot)
                 ?: throw IllegalStateException(
                     "Archive extracted, but missing encoder*.onnx, decoder*.onnx, joiner*.onnx, or tokens.txt",
                 )
-            _status.value = ModelStatus.Ready(files, modelLabel)
+            _status.value = ModelStatus.Ready(files, effectiveLabel)
             files
         }.onFailure { err ->
             _status.value = ModelStatus.Error(err.message ?: "Model download failed")

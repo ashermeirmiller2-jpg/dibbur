@@ -45,9 +45,9 @@ data class DibburSettings(
     companion object {
         const val DEFAULT_MODEL_LABEL = "Parakeet Epoch 1.5 (Yeshivish/HE/EN)"
         const val DEFAULT_PARAKEET_MODEL_URL =
-            "https://github.com/ashermeirmiller2-jpg/dibbur/releases/download/parakeet-epoch1.5/dibbur-parakeet-epoch1.5-int8.tar.bz2"
+            "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/main/releases/parakeet-epoch1.5.json"
         const val DEFAULT_GITHUB_RELEASES_URL =
-            "https://api.github.com/repos/ashermeirmiller2-jpg/dibbur/releases/latest"
+            "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/main/releases/latest.json"
     }
 }
 
@@ -75,7 +75,8 @@ class SettingsStore(private val context: Context) {
         val storedModelUrl = prefs[Keys.MODEL_DOWNLOAD_URL]
         val effectiveModelUrl = if (
             storedModelUrl.isNullOrBlank() ||
-            storedModelUrl.contains("k2-fsa/sherpa-onnx/releases/download/asr-models")
+            storedModelUrl.contains("k2-fsa/sherpa-onnx/releases/download/asr-models") ||
+            storedModelUrl.contains("ashermeirmiller2-jpg/dibbur/releases/download/parakeet-epoch1.5")
         ) {
             DibburSettings.DEFAULT_PARAKEET_MODEL_URL
         } else {
@@ -83,7 +84,10 @@ class SettingsStore(private val context: Context) {
         }
 
         val storedUpdateUrl = prefs[Keys.UPDATE_URL]
-        val effectiveUpdateUrl = if (storedUpdateUrl.isNullOrBlank()) {
+        val effectiveUpdateUrl = if (
+            storedUpdateUrl.isNullOrBlank() ||
+            storedUpdateUrl.contains("api.github.com/repos/ashermeirmiller2-jpg/dibbur")
+        ) {
             DibburSettings.DEFAULT_GITHUB_RELEASES_URL
         } else {
             storedUpdateUrl
