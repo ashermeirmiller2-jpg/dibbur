@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">dibbur</string>
+    <string name="accessibility_service_label">dibbur Voice Dictation</string>
+    <string name="accessibility_service_description">Detects when your keyboard is open to float the dibbur microphone button above it, and inserts your Yeshivish, Hebrew, and English dictation directly into the active text field. All transcription runs privately on your device.</string>
+    <string name="overlay_channel_name">dibbur Floating Dictation</string>
+    <string name="overlay_channel_desc">Keeps the floating dibbur voice dictation button active above your keyboard.</string>
+</resources>
