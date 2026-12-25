@@ -3,6 +3,7 @@ package com.dibbur.app.asr
 import com.dibbur.app.data.DictionaryEntryEntity
 import com.dibbur.app.data.LanguageMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextPostProcessorTest {
@@ -22,9 +23,22 @@ class TextPostProcessorTest {
             autoPunctuation = true,
         )
         assertEquals(
-            "b'ezras Hashem, we'll review the Sugya and Tosafos in רמב״ם.",
+            "b'ezras Hashem, we'll review the Sugya and Tosafos in רמב״ם\u200E.",
             processed,
         )
+    }
+
+    @Test
+    fun anchorsHebrewFirstCodeSwitchedSentenceToLtrWithRightSidePunctuation() {
+        val raw = "בבא מציעא is really גושמק הגמרא, and I see that it is good."
+        val processed = TextPostProcessor.process(
+            rawText = raw,
+            dictionary = emptyList(),
+            languageMode = LanguageMode.YESHIVISH_HEBREW_ENGLISH,
+            autoPunctuation = true,
+        )
+        assertTrue(processed.startsWith(TextPostProcessor.LRM))
+        assertTrue(processed.contains("הגמרא\u200E,"))
     }
 
     @Test

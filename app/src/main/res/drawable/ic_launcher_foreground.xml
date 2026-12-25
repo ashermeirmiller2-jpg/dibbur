@@ -4,25 +4,25 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Left nib contour (ivory cream) -->
+    <!-- Left nib contour (deep charcoal ink) -->
     <path
-        android:pathData="M46.5,27 C45.8,37 43.2,46.5 38.5,56 C44.5,63.5 49.4,71.8 51.9,81"
-        android:strokeColor="#EBE6DA"
-        android:strokeWidth="2.5"
+        android:pathData="M46.5,27 C45.8,37 43.2,46.5 38.5,56 C44.5,63.8 49.4,72.2 51.8,81.5"
+        android:strokeColor="#1A1918"
+        android:strokeWidth="2.6"
         android:strokeLineCap="butt"
         android:strokeLineJoin="miter" />
-    <!-- Right nib contour (ivory cream) -->
+    <!-- Right nib contour (deep charcoal ink) -->
     <path
-        android:pathData="M61.5,27 C62.2,37 64.8,46.5 69.5,56 C63.5,63.5 58.6,71.8 56.1,81"
-        android:strokeColor="#EBE6DA"
-        android:strokeWidth="2.5"
+        android:pathData="M61.5,27 C62.2,37 64.8,46.5 69.5,56 C63.5,63.8 58.6,72.2 56.2,81.5"
+        android:strokeColor="#1A1918"
+        android:strokeWidth="2.6"
         android:strokeLineCap="butt"
         android:strokeLineJoin="miter" />
-    <!-- Center gold waveform slit -->
+    <!-- Center antique-gold waveform slit strictly contained inside the nib tip -->
     <path
-        android:pathData="M54,27 L54,41 C54,43.5 51.3,44.4 51.8,46.4 C52.4,48.6 60.4,48.5 60.4,51.2 C60.4,54 47.6,53.8 47.6,56.8 C47.6,59.4 56.5,59.6 56.2,62.3 C55.9,64.2 54,65 54,67.5 L54,81"
-        android:strokeColor="#C9A75C"
+        android:pathData="M54,28 L54,41 C54,43.5 51.3,44.4 51.8,46.4 C52.4,48.6 60.4,48.5 60.4,51.2 C60.4,54 47.6,53.8 47.6,56.8 C47.6,59.4 56.5,59.6 56.2,62.3 C55.9,64.2 54,65 54,67.5 L54,79.5"
+        android:strokeColor="#B8964D"
         android:strokeWidth="2.4"
-        android:strokeLineCap="round"
+        android:strokeLineCap="butt"
         android:strokeLineJoin="round" />
 </vector>

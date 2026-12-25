@@ -16,9 +16,9 @@ class PillStateReducerTest {
         )
         assertTrue(s1 is PillState.Recording)
 
-        // 2. Recording -> Tap Check -> Transcribing ("tran")
+        // 2. Recording -> Tap Check -> Transcribing ("Transcribing")
         val s2 = PillStateReducer.onCheckClicked(s1)
-        assertEquals(PillState.Transcribing(label = "tran"), s2)
+        assertEquals(PillState.Transcribing(label = "Transcribing"), s2)
 
         // 3. Transcribing -> Success -> Inserted (gold checkmark circle)
         val s3 = PillStateReducer.onTranscriptionSuccess(s2)

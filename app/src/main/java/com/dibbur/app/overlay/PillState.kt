@@ -5,7 +5,7 @@ package com.dibbur.app.overlay
  *
  * Transitions:
  * - [Idle] -> tap logo -> [Recording] (or [MicDenied] if permission/model missing)
- * - [Recording] -> tap Check (✓) -> [Transcribing] (shows "tran...")
+ * - [Recording] -> tap Check (✓) -> [Transcribing] (shows full "Transcribing...")
  * - [Recording] -> tap nib/cancel -> [Idle]
  * - [Transcribing] -> text ready & inserted -> [Inserted] (shows gold ✓ circle) -> auto [Idle]
  * - [Transcribing] -> failure -> [MicDenied] -> auto [Idle]
@@ -19,7 +19,7 @@ sealed class PillState {
     ) : PillState()
 
     data class Transcribing(
-        val label: String = "tran",
+        val label: String = "Transcribing",
     ) : PillState()
 
     data object Inserted : PillState()
@@ -41,14 +41,14 @@ object PillStateReducer {
             !isModelReady -> PillState.MicDenied("Model not downloaded", isModelIssue = true)
             else -> PillState.Recording(amplitude = 0.08f, elapsedMs = 0L)
         }
-        is PillState.Recording -> PillState.Idle // tapping logo while recording cancels
+        is PillState.Recording -> PillState.Idle
         is PillState.Transcribing -> current
         is PillState.Inserted -> PillState.Idle
         is PillState.MicDenied -> PillState.Idle
     }
 
     fun onCheckClicked(current: PillState): PillState = when (current) {
-        is PillState.Recording -> PillState.Transcribing(label = "tran")
+        is PillState.Recording -> PillState.Transcribing(label = "Transcribing")
         else -> current
     }
 

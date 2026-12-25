@@ -46,7 +46,7 @@ import com.dibbur.app.ui.components.DibburWordmark
 import com.dibbur.app.ui.theme.DibburColors
 import com.dibbur.app.ui.theme.DibburSansFamily
 import com.dibbur.app.ui.theme.DibburSerifFamily
-import com.dibbur.app.ui.theme.parchmentPaperBackground
+import com.dibbur.app.ui.theme.ParchmentCanvas
 import com.dibbur.app.update.UpdateStatus
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -60,6 +60,8 @@ fun HistoryScreen(
     searchQuery: String,
     pillState: PillState,
     updateStatus: UpdateStatus = UpdateStatus.Idle,
+    hasOverlayPermission: Boolean = true,
+    isAccessibilityEnabled: Boolean = true,
     onSearchQueryChange: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateBannerClick: () -> Unit = {},
@@ -70,198 +72,220 @@ fun HistoryScreen(
     onPillCancelTap: () -> Unit,
     onPillErrorTap: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .parchmentPaperBackground()
-            .safeDrawingPadding(),
-    ) {
-        Column(
+    val palette = DibburColors.current
+
+    ParchmentCanvas {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp),
+                .safeDrawingPadding(),
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Top brand header: "dibbur" on left, nib Settings button on right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 22.dp),
             ) {
-                DibburWordmark(fontSize = 24.sp, isDark = false)
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenSettings),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DibburNibLogo(size = 30.dp, isDark = false, animated = false)
-                }
-            }
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "History",
-                fontFamily = DibburSerifFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 36.sp,
-                color = DibburColors.InkPrimary,
-            )
-
-            // Automatic GitHub update banner when a newer release is detected
-            val bannerText = when (updateStatus) {
-                is UpdateStatus.UpdateAvailable -> "dibbur v${updateStatus.release.versionName} available • Tap to update"
-                is UpdateStatus.Downloading -> "Downloading update (${(updateStatus.progress * 100).roundToInt()}%)…"
-                is UpdateStatus.ReadyToInstall -> "Update ready (${updateStatus.versionLabel}) • Tap to install"
-                else -> null
-            }
-            if (bannerText != null) {
-                Spacer(modifier = Modifier.height(10.dp))
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(DibburColors.GoldTint)
-                        .border(1.dp, DibburColors.AntiqueGold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onUpdateBannerClick)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = bannerText,
-                        fontFamily = DibburSansFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                        color = DibburColors.InkPrimary,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (transcripts.isEmpty() && searchQuery.isBlank()) {
-                // Empty state matching mockup
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(bottom = 96.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DibburNibLogo(size = 90.dp, isDark = false, animated = true)
-                        Spacer(modifier = Modifier.height(22.dp))
-                        Text(
-                            text = "No transcripts yet",
-                            fontFamily = DibburSerifFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 24.sp,
-                            color = DibburColors.InkPrimary,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Tap the pen below to dictate your first note.",
-                            fontFamily = DibburSansFamily,
-                            fontSize = 14.5.sp,
-                            color = DibburColors.InkSecondary,
-                            textAlign = TextAlign.Center,
-                        )
+                    DibburWordmark(fontSize = 24.sp)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DibburNibLogo(size = 30.dp, animated = false)
                     }
                 }
-            } else {
-                // Search bar matching populated History mockup
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(DibburColors.CardCream)
-                        .border(1.dp, DibburColors.CardBorder, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search",
-                        tint = DibburColors.InkMuted,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = "Search transcripts",
-                                fontFamily = DibburSansFamily,
-                                fontSize = 15.sp,
-                                color = DibburColors.InkMuted,
-                            )
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                fontFamily = DibburSansFamily,
-                                fontSize = 15.sp,
-                                color = DibburColors.InkPrimary,
-                            ),
-                            cursorBrush = SolidColor(DibburColors.AntiqueGold),
-                            modifier = Modifier.fillMaxWidth(),
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "History",
+                    fontFamily = DibburSerifFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 36.sp,
+                    color = palette.inkPrimary,
+                )
+
+                // Automatic GitHub update banner when a newer release is detected
+                val bannerText = when (updateStatus) {
+                    is UpdateStatus.UpdateAvailable -> "dibbur v${updateStatus.release.versionName} available • Tap to update"
+                    is UpdateStatus.Downloading -> "Downloading update (${(updateStatus.progress * 100).roundToInt()}%)…"
+                    is UpdateStatus.ReadyToInstall -> "Update ready (${updateStatus.versionLabel}) • Tap to install"
+                    else -> null
+                }
+                if (bannerText != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.goldTint)
+                            .border(1.dp, palette.antiqueGold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onUpdateBannerClick)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = bannerText,
+                            fontFamily = DibburSansFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = palette.inkPrimary,
+                        )
+                    }
+                } else if (!hasOverlayPermission || !isAccessibilityEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.cardSurface)
+                            .border(1.dp, palette.antiqueGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenSettings)
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (!hasOverlayPermission) {
+                                "Tap Settings to allow floating button over your keyboard"
+                            } else {
+                                "Tap Settings → Accessibility to auto-type above your keyboard"
+                            },
+                            fontFamily = DibburSansFamily,
+                            fontSize = 12.5.sp,
+                            color = palette.inkSecondary,
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (transcripts.isEmpty()) {
+                if (transcripts.isEmpty() && searchQuery.isBlank()) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .padding(bottom = 96.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "No matching transcripts",
-                            fontFamily = DibburSansFamily,
-                            fontSize = 15.sp,
-                            color = DibburColors.InkSecondary,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            DibburNibLogo(size = 90.dp, animated = true)
+                            Spacer(modifier = Modifier.height(22.dp))
+                            Text(
+                                text = "No transcripts yet",
+                                fontFamily = DibburSerifFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 24.sp,
+                                color = palette.inkPrimary,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Tap the pen below to dictate your first note.",
+                                fontFamily = DibburSansFamily,
+                                fontSize = 14.5.sp,
+                                color = palette.inkSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(bottom = 112.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.cardSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        items(transcripts, key = { it.id }) { item ->
-                            TranscriptCard(
-                                item = item,
-                                onCopy = { onCopyTranscript(item) },
-                                onDelete = { onDeleteTranscript(item) },
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search transcripts",
+                                    fontFamily = DibburSansFamily,
+                                    fontSize = 15.sp,
+                                    color = palette.inkMuted,
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontFamily = DibburSansFamily,
+                                    fontSize = 15.sp,
+                                    color = palette.inkPrimary,
+                                ),
+                                cursorBrush = SolidColor(palette.antiqueGold),
+                                modifier = Modifier.fillMaxWidth(),
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    if (transcripts.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No matching transcripts",
+                                fontFamily = DibburSansFamily,
+                                fontSize = 15.sp,
+                                color = palette.inkSecondary,
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(bottom = 112.dp),
+                        ) {
+                            items(transcripts, key = { it.id }) { item ->
+                                TranscriptCard(
+                                    item = item,
+                                    onCopy = { onCopyTranscript(item) },
+                                    onDelete = { onDeleteTranscript(item) },
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Bottom centered floating Dibbur pill (in-app dictation with identical animations!)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 26.dp),
-        ) {
-            DibburFloatingPill(
-                state = pillState,
-                onLogoTap = onPillLogoTap,
-                onCheckTap = onPillCheckTap,
-                onCancelTap = onPillCancelTap,
-                onErrorTap = onPillErrorTap,
-            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 26.dp),
+            ) {
+                DibburFloatingPill(
+                    state = pillState,
+                    onLogoTap = onPillLogoTap,
+                    onCheckTap = onPillCheckTap,
+                    onCancelTap = onPillCancelTap,
+                    onErrorTap = onPillErrorTap,
+                )
+            }
         }
     }
 }
@@ -272,12 +296,13 @@ private fun TranscriptCard(
     onCopy: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val palette = DibburColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(DibburColors.CardCream)
-            .border(1.dp, DibburColors.CardBorder, RoundedCornerShape(14.dp))
+            .background(palette.cardSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
             .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
     ) {
         Row(
@@ -290,7 +315,7 @@ private fun TranscriptCard(
                 fontFamily = DibburSansFamily,
                 fontSize = 12.5.sp,
                 letterSpacing = 0.6.sp,
-                color = DibburColors.InkSecondary,
+                color = palette.inkSecondary,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -300,7 +325,7 @@ private fun TranscriptCard(
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
                         contentDescription = "Copy transcript",
-                        tint = DibburColors.InkMuted,
+                        tint = palette.inkMuted,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -311,7 +336,7 @@ private fun TranscriptCard(
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = "Delete transcript",
-                        tint = DibburColors.InkMuted.copy(alpha = 0.75f),
+                        tint = palette.inkMuted.copy(alpha = 0.75f),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -320,16 +345,16 @@ private fun TranscriptCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // BiDi-aware text rendering for mixed Yeshivish, Hebrew script, and English
+        // Always render mixed English/Yeshivish/Hebrew Left-to-Right with right-side punctuation
         Text(
-            text = item.text,
+            text = com.dibbur.app.asr.TextPostProcessor.formatLtrBiDi(item.text),
             style = TextStyle(
                 fontFamily = DibburSerifFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 17.sp,
                 lineHeight = 25.sp,
-                color = DibburColors.InkPrimary,
-                textDirection = TextDirection.Content,
+                color = palette.inkPrimary,
+                textDirection = TextDirection.Ltr,
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -342,7 +367,7 @@ private fun TranscriptCard(
             text = formatDayLabel(item.createdAtMillis),
             fontFamily = DibburSansFamily,
             fontSize = 12.5.sp,
-            color = DibburColors.InkSecondary,
+            color = palette.inkSecondary,
         )
     }
 }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "apkUrl": "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/releases/dibbur-v1.0.3.apk",
-  "releaseNotes": "Automatic GitHub updates + 1-tap Parakeet Epoch 1.5 (no Portal) INT8 ONNX model installation + smooth reverse waveform animations."
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "apkUrl": "https://raw.githubusercontent.com/ashermeirmiller2-jpg/dibbur/releases/dibbur-v1.0.4.apk",
+  "releaseNotes": "Seamless continuous forward waveform flow, contained nib slit, white parchment launcher icon, automatic Light & Dark Mode with realistic handmade paper textures, full Transcribing label, LTR BiDi Hebrew/English punctuation fix, and reliable floating pill over Samsung/Android keyboards."
 }

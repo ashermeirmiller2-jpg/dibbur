@@ -64,10 +64,10 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Always use dark status/nav bar icons so time/5G/battery stay crisp on the light parchment canvas
+        // Automatically adapt status & nav bar icons to Light Parchment vs Dark Charcoal Paper mode
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
         )
         val app = application as DibburApplication
         setContent {
@@ -398,6 +398,8 @@ private fun DibburRootApp(
                 searchQuery = searchQuery,
                 pillState = inAppPillState,
                 updateStatus = updateStatus,
+                hasOverlayPermission = hasOverlayPermission,
+                isAccessibilityEnabled = isAccessibilityEnabled,
                 onSearchQueryChange = { searchQuery = it },
                 onOpenSettings = { navController.navigate("settings") },
                 onUpdateBannerClick = {
@@ -430,7 +432,9 @@ private fun DibburRootApp(
                 },
                 onCopyTranscript = { item ->
                     val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("dibbur", item.text))
+                    cm.setPrimaryClip(
+                        ClipData.newPlainText("dibbur", TextPostProcessor.formatLtrBiDi(item.text)),
+                    )
                     Toast.makeText(activity, "Copied to clipboard", Toast.LENGTH_SHORT).show()
                 },
                 onDeleteTranscript = { item ->

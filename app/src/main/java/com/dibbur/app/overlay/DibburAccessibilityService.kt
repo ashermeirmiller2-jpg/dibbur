@@ -28,6 +28,7 @@ class DibburAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastFocusedEditable: AccessibilityNodeInfo? = null
+    private val delayedInspectRunnable = Runnable { inspectKeyboardWindows() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -42,6 +43,17 @@ class DibburAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
+        // Keep foreground app package synced so overlay never stays stuck hidden outside dibbur
+        val pkg = event.packageName?.toString()
+        if (!pkg.isNullOrBlank() &&
+            pkg != "com.android.systemui" &&
+            !pkg.contains("inputmethod", ignoreCase = true) &&
+            !pkg.contains("keyboard", ignoreCase = true) &&
+            !pkg.contains("honeyboard", ignoreCase = true)
+        ) {
+            KeyboardStateBridge.setDibburInForeground(pkg == packageName)
+        }
+
         // Track active editable field whenever focus/click/selection changes
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
             event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
@@ -55,6 +67,11 @@ class DibburAccessibilityService : AccessibilityService() {
         }
 
         inspectKeyboardWindows()
+        // Soft keyboards (especially Samsung Keyboard / Gboard) animate in 150-450ms after tap:
+        // schedule follow-up checks so we catch the exact final IME top coordinate.
+        mainHandler.removeCallbacks(delayedInspectRunnable)
+        mainHandler.postDelayed(delayedInspectRunnable, 220L)
+        mainHandler.postDelayed(delayedInspectRunnable, 520L)
     }
 
     override fun onInterrupt() {
@@ -63,11 +80,14 @@ class DibburAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        mainHandler.removeCallbacks(delayedInspectRunnable)
         lastFocusedEditable = null
         KeyboardStateBridge.onAccessibilityDisconnected()
     }
 
     private fun inspectKeyboardWindows() {
+        val dm = resources.displayMetrics
+        val screenH = dm.heightPixels
         val allWindows = runCatching { windows }.getOrNull().orEmpty()
         var imeRect: Rect? = null
 
@@ -75,18 +95,41 @@ class DibburAccessibilityService : AccessibilityService() {
             if (win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 val r = Rect()
                 win.getBoundsInScreen(r)
-                if (r.height() > 100 && r.width() > 100) {
+                if (r.height() > 80 && r.width() > 80) {
                     imeRect = r
                     break
                 }
             }
         }
 
+        // Fallback for Samsung One UI / secure keyboard modes where TYPE_INPUT_METHOD bounds are hidden
+        // while an editable input field is actively focused.
+        val activeEditable = runCatching {
+            val f = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (f != null && f.isEditable) f else null
+        }.getOrNull()
+
         if (imeRect != null) {
+            val topPx = if (imeRect.top in 120 until (screenH - 80)) {
+                imeRect.top
+            } else {
+                (screenH * 0.57f).toInt()
+            }
             KeyboardStateBridge.updateKeyboard(
                 visible = true,
-                topPx = imeRect.top,
+                topPx = topPx,
                 heightPx = imeRect.height(),
+            )
+            if (Settings.canDrawOverlays(this) && !KeyboardStateBridge.overlayRunning.value) {
+                FloatingOverlayService.start(this)
+            }
+        } else if (activeEditable != null) {
+            lastFocusedEditable = activeEditable
+            val estTop = (screenH * 0.57f).toInt()
+            KeyboardStateBridge.updateKeyboard(
+                visible = true,
+                topPx = estTop,
+                heightPx = screenH - estTop,
             )
             if (Settings.canDrawOverlays(this) && !KeyboardStateBridge.overlayRunning.value) {
                 FloatingOverlayService.start(this)
@@ -96,11 +139,6 @@ class DibburAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Inserts [text] directly into the currently focused editable field at the active cursor/selection.
-     * Uses ACTION_SET_TEXT first (preserving existing text around cursor), falling back to
-     * clipboard-preserving ACTION_PASTE for WebViews or custom editors.
-     */
     private fun insertTextIntoActiveField(text: String): Boolean {
         if (text.isBlank()) return false
 
@@ -111,19 +149,9 @@ class DibburAccessibilityService : AccessibilityService() {
             return false
         }
 
-        // Attempt 1: Clean cursor-aware ACTION_SET_TEXT
-        val setTextSucceeded = trySetTextAtCursor(target, text)
-        if (setTextSucceeded) {
-            return true
-        }
+        if (trySetTextAtCursor(target, text)) return true
+        if (tryPastePreservingClipboard(target, text)) return true
 
-        // Attempt 2: Clipboard-preserving ACTION_PASTE fallback (works in WebViews / rich editors)
-        val pasteSucceeded = tryPastePreservingClipboard(target, text)
-        if (pasteSucceeded) {
-            return true
-        }
-
-        // Last resort: leave on clipboard so the user never loses their dictation
         copyToClipboard(text)
         return false
     }
@@ -141,7 +169,6 @@ class DibburAccessibilityService : AccessibilityService() {
                 return cached
             }
         }
-        // Scan active application window for a focused editable field
         val root = runCatching { rootInActiveWindow }.getOrNull()
         return root?.let { findEditableDescendant(it) }
     }

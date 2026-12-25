@@ -232,7 +232,7 @@ class FloatingOverlayService :
     private fun attachOverlayWindow() {
         if (overlayView != null) return
         val density = resources.displayMetrics.density
-        val defaultY = (screenHeightPx * 0.72f).roundToInt()
+        val defaultY = (screenHeightPx * 0.55f).roundToInt()
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -260,11 +260,7 @@ class FloatingOverlayService :
                     val state by pillState.collectAsState()
                     val visible by pillVisible.collectAsState()
 
-                    AnimatedVisibility(
-                        visible = visible,
-                        enter = fadeIn() + scaleIn(initialScale = 0.85f),
-                        exit = fadeOut() + scaleOut(targetScale = 0.85f),
-                    ) {
+                    if (visible) {
                         Box(
                             modifier = Modifier
                                 .padding(6.dp)
@@ -317,9 +313,15 @@ class FloatingOverlayService :
                 app.settingsStore.settingsFlow,
                 KeyboardStateBridge.keyboardState,
                 KeyboardStateBridge.dibburInForeground,
-            ) { settings, kb, inDibburApp ->
-                Triple(settings, kb, inDibburApp)
-            }.collectLatest { (settings, kb, inDibburApp) ->
+                KeyboardStateBridge.accessibilityConnected,
+            ) { settings, kb, inDibburApp, a11yConnected ->
+                listOf(settings, kb, inDibburApp, a11yConnected)
+            }.collectLatest { tuple ->
+                val settings = tuple[0] as DibburSettings
+                val kb = tuple[1] as KeyboardState
+                val inDibburApp = tuple[2] as Boolean
+                val a11yConnected = tuple[3] as Boolean
+
                 currentSettings = settings
                 val isBusy = pillState.value is PillState.Recording ||
                     pillState.value is PillState.Transcribing ||
@@ -331,18 +333,33 @@ class FloatingOverlayService :
                     when {
                         isBusy -> true
                         !settings.showOnlyWithKeyboard -> true
+                        !a11yConnected -> true // Still show above keyboard area until user enables Accessibility
                         else -> kb.isVisible
                     }
-                pillVisible.value = shouldShow
-                overlayView?.visibility = if (shouldShow) android.view.View.VISIBLE else android.view.View.GONE
 
-                // Anchor smoothly just above the open soft keyboard
-                if (kb.isVisible && kb.topPx > 140) {
-                    val density = resources.displayMetrics.density
-                    val pillHeightPx = (72 * density).roundToInt()
-                    val clearancePx = (settings.overlayYOffsetDp * density).roundToInt()
-                    val targetY = (kb.topPx - pillHeightPx - clearancePx).coerceAtLeast(80)
-                    updateOverlayY(targetY)
+                pillVisible.value = shouldShow
+                val view = overlayView
+                val lp = layoutParams
+                if (view != null && lp != null) {
+                    val targetVis = if (shouldShow) android.view.View.VISIBLE else android.view.View.GONE
+                    var needsLayoutUpdate = view.visibility != targetVis
+                    view.visibility = targetVis
+
+                    // Anchor cleanly just above the open soft keyboard
+                    if (kb.isVisible && kb.topPx > 140) {
+                        val density = resources.displayMetrics.density
+                        val pillHeightPx = (72 * density).roundToInt()
+                        val clearancePx = (settings.overlayYOffsetDp * density).roundToInt()
+                        val targetY = (kb.topPx - pillHeightPx - clearancePx).coerceAtLeast(80)
+                        if (kotlin.math.abs(lp.y - targetY) > 6) {
+                            lp.y = targetY
+                            needsLayoutUpdate = true
+                        }
+                    }
+
+                    if (needsLayoutUpdate) {
+                        runCatching { windowManager.updateViewLayout(view, lp) }
+                    }
                 }
             }
         }
@@ -445,9 +462,20 @@ class FloatingOverlayService :
                 return@launch
             }
 
-            // Inject directly into active text field above the keyboard
-            withContext(Dispatchers.Main) {
+            // Inject directly into active text field above the keyboard (or copy to clipboard if a11y off)
+            val injected = withContext(Dispatchers.Main) {
                 KeyboardStateBridge.injectText(finalText)
+            }
+            if (!injected) {
+                withContext(Dispatchers.Main) {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("dibbur", finalText))
+                    android.widget.Toast.makeText(
+                        this@FloatingOverlayService,
+                        "Copied — enable dibbur Accessibility for auto-typing",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
             }
 
             // Persist to History (+ optional audio WAV)

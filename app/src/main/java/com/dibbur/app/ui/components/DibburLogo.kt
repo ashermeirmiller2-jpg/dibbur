@@ -1,6 +1,6 @@
 package com.dibbur.app.ui.components
 
-import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,53 +32,39 @@ import androidx.compose.ui.unit.sp
 import com.dibbur.app.ui.theme.DibburColors
 import com.dibbur.app.ui.theme.DibburSerifFamily
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
-private val SmoothSineEasing = Easing { t ->
-    (0.5 - 0.5 * cos(t * PI)).toFloat()
-}
-
 /**
  * Renders the signature Dibbur calligraphy pen-nib icon with a golden sinusoidal waveform center slit.
- * When [animated] is true, the golden waveform flows forward and seamlessly reverses back to its
- * exact starting position with zero jump or reset.
+ * - The golden center slit terminates strictly inside the nib blades so it never protrudes at the tip.
+ * - When [animated] is true, the wave flows continuously in one direction using an exact 2π-periodic
+ *   harmonic phase (zero jump, zero reversal).
  */
 @Composable
 fun DibburNibLogo(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
-    isDark: Boolean = false,
+    isDark: Boolean = DibburColors.current.isDark,
     animated: Boolean = false,
     amplitude: Float = 0f,
     strokeScale: Float = 1f,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "dibbur_nib_wave")
-    // Ping-pong smoothly from -1.35 to +1.35 and reverse back so motion ends seamlessly where it starts
-    val waveSwing by infiniteTransition.animateFloat(
-        initialValue = -1.35f,
-        targetValue = 1.35f,
+    val infiniteTransition = rememberInfiniteTransition(label = "dibbur_nib_flow")
+    // Exact 0..2π linear cycle with integer multiplier (1 * phase) -> C∞ continuous forward flow
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = SmoothSineEasing),
-            repeatMode = RepeatMode.Reverse,
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "nib_phase_reverse",
+        label = "nib_phase_continuous",
     )
 
-    val breath by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = SmoothSineEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "nib_breath_reverse",
-    )
-
-    val outlineColor = if (isDark) DibburColors.IvoryLight else DibburColors.InkPrimary
-    val goldStart = if (isDark) Color(0xFFD8B86A) else Color(0xFFC5A355)
-    val goldEnd = if (isDark) Color(0xFFAE8A3E) else Color(0xFF9F7D38)
+    val outlineColor = if (isDark) DibburColors.IvoryLight else Color(0xFF1A1918)
+    val goldStart = if (isDark) Color(0xFFDFBE74) else Color(0xFFC5A355)
+    val goldEnd = if (isDark) Color(0xFFB38E42) else Color(0xFF9F7D38)
 
     Canvas(modifier = modifier.size(width = size * 0.68f, height = size)) {
         val w = this.size.width
@@ -86,7 +72,7 @@ fun DibburNibLogo(
         val cx = w * 0.5f
         val strokeW = (w * 0.068f).coerceAtLeast(1.4f) * strokeScale
 
-        // Left nib outer contour
+        // Left nib outer contour (extends cleanly down to h * 0.96f)
         val leftNib = Path().apply {
             moveTo(w * 0.30f, h * 0.04f)
             cubicTo(
@@ -96,12 +82,12 @@ fun DibburNibLogo(
             )
             cubicTo(
                 w * 0.25f, h * 0.70f,
-                w * 0.38f, h * 0.83f,
-                w * 0.44f, h * 0.96f,
+                w * 0.375f, h * 0.83f,
+                w * 0.435f, h * 0.96f,
             )
         }
 
-        // Right nib outer contour
+        // Right nib outer contour (mirror symmetry)
         val rightNib = Path().apply {
             moveTo(w * 0.70f, h * 0.04f)
             cubicTo(
@@ -111,8 +97,8 @@ fun DibburNibLogo(
             )
             cubicTo(
                 w * 0.75f, h * 0.70f,
-                w * 0.62f, h * 0.83f,
-                w * 0.56f, h * 0.96f,
+                w * 0.625f, h * 0.83f,
+                w * 0.565f, h * 0.96f,
             )
         }
 
@@ -127,21 +113,26 @@ fun DibburNibLogo(
             style = Stroke(width = strokeW, cap = StrokeCap.Butt, join = StrokeJoin.Miter),
         )
 
-        // Center golden sinusoidal waveform slit (smoothly flowing forward & reversing)
+        // Center golden waveform slit — strictly contained inside [0.06h .. 0.90h] with Butt cap so
+        // it NEVER sticks out the bottom of the nib!
         val wavePath = Path()
-        val topY = h * 0.04f
-        val botY = h * 0.96f
-        val samples = 64
-        val phaseShift = if (animated) waveSwing else 0.4f
-        val dynamicBoost = if (animated) (breath + amplitude * 0.38f) else 1f
-        val maxSwing = w * 0.22f * dynamicBoost
+        val topY = h * 0.06f
+        val botY = h * 0.90f
+        val samples = 72
+        val activePhase = if (animated) phase else 0.4f
+        val dynamicBoost = if (animated) (1.0f + amplitude * 0.34f) else 1.0f
+        val maxSwing = w * 0.21f * dynamicBoost
 
         for (i in 0..samples) {
             val t = i.toFloat() / samples
             val y = topY + (botY - topY) * t
-            val centered = (t - 0.52f) / 0.145f
-            val envelope = exp(-(centered * centered).toDouble()).toFloat()
-            val oscillation = sin((t - 0.52f) * 24f + phaseShift)
+            // Smooth Gaussian window strictly damped to 0 near top and bottom straight stems
+            val centered = (t - 0.50f) / 0.135f
+            val rawEnv = exp(-(centered * centered).toDouble()).toFloat()
+            val edgeTaper = sin(t * PI).toFloat().let { it * it }
+            val envelope = if (t < 0.16f || t > 0.84f) 0f else rawEnv * edgeTaper
+            // Exact integer multiplier (1 * activePhase) guarantees seamless infinite forward flow
+            val oscillation = sin((t - 0.50f) * 22f - activePhase)
             val x = cx + maxSwing * envelope * oscillation
             if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
         }
@@ -149,22 +140,22 @@ fun DibburNibLogo(
         drawPath(
             path = wavePath,
             brush = Brush.verticalGradient(listOf(goldStart, goldEnd, goldStart)),
-            style = Stroke(width = strokeW * 1.05f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = strokeW * 1.0f, cap = StrokeCap.Butt, join = StrokeJoin.Round),
         )
     }
 }
 
 /**
- * Editorial serif "dibbur" wordmark with the signature gold dot floating cleanly above the "i".
+ * Editorial serif "dibbur" wordmark with the signature antique-gold dot cleanly above the "i".
  */
 @Composable
 fun DibburWordmark(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 26.sp,
-    isDark: Boolean = false,
+    isDark: Boolean = DibburColors.current.isDark,
 ) {
-    val textColor = if (isDark) DibburColors.IvoryLight else DibburColors.InkPrimary
-    val goldColor = if (isDark) DibburColors.AntiqueGoldBright else DibburColors.AntiqueGold
+    val textColor = if (isDark) DibburColors.IvoryLight else Color(0xFF1A1918)
+    val goldColor = if (isDark) Color(0xFFDFBE74) else Color(0xFFB8964D)
     val wordStyle = TextStyle(
         fontFamily = DibburSerifFamily,
         fontWeight = FontWeight.Medium,

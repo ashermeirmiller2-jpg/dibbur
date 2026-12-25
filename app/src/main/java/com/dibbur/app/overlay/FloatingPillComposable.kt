@@ -62,13 +62,8 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Animated Dibbur floating pill modeled faithfully after the reference states:
- * 1. Idle: 58dp circular ivory button with antique-gold inner ring & Dibbur nib logo.
- * 2. Recording: Expands smoothly to a 232dp capsule with nib logo (left, tap to cancel),
- *    live voice-reactive gold sinusoidal waveform (center), and Check (✓) button (right).
- * 3. Transcribing: Smoothly morphs to show animated "tran..." while Parakeet decodes.
- * 4. Inserted: Collapses to 58dp circular ivory button with animated gold checkmark (✓).
- * 5. MicDenied: Expands to crimson-bordered capsule with "!" and flat red line.
+ * Animated Dibbur floating pill with automatic Light & Dark Mode support and seamless
+ * continuous forward-flowing sinusoidal waveforms (integer 2π harmonics — zero jump, zero reverse).
  */
 @Composable
 fun DibburFloatingPill(
@@ -79,12 +74,15 @@ fun DibburFloatingPill(
     onErrorTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = DibburColors.current
+    val pillBg = if (palette.isDark) Color(0xFF2E2D29) else Color(0xFFFCFBF7)
+
     val targetWidth = when (state) {
         is PillState.Idle -> 58.dp
-        is PillState.Recording -> 236.dp
-        is PillState.Transcribing -> 178.dp
+        is PillState.Recording -> 240.dp
+        is PillState.Transcribing -> 238.dp
         is PillState.Inserted -> 58.dp
-        is PillState.MicDenied -> 204.dp
+        is PillState.MicDenied -> 208.dp
     }
 
     val animatedWidth by animateDpAsState(
@@ -97,7 +95,7 @@ fun DibburFloatingPill(
     )
 
     val isError = state is PillState.MicDenied
-    val ringColor = if (isError) DibburColors.CrimsonError else DibburColors.AntiqueGold
+    val ringColor = if (isError) palette.crimsonError else palette.antiqueGold
     val capsuleShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -107,11 +105,11 @@ fun DibburFloatingPill(
             .shadow(
                 elevation = 10.dp,
                 shape = capsuleShape,
-                ambientColor = DibburColors.PillShadow,
-                spotColor = DibburColors.PillShadow,
+                ambientColor = palette.pillShadow,
+                spotColor = palette.pillShadow,
             )
             .clip(capsuleShape)
-            .background(DibburColors.CardCream)
+            .background(pillBg)
             .padding(4.dp)
             .clip(capsuleShape)
             .border(
@@ -152,7 +150,6 @@ fun DibburFloatingPill(
                     ) {
                         DibburNibLogo(
                             size = 31.dp,
-                            isDark = false,
                             animated = true,
                             amplitude = 0.05f,
                         )
@@ -178,13 +175,12 @@ fun DibburFloatingPill(
                         ) {
                             DibburNibLogo(
                                 size = 27.dp,
-                                isDark = false,
                                 animated = true,
                                 amplitude = recState.amplitude,
                             )
                         }
 
-                        // Center: Live organic gold sinusoidal waveform
+                        // Center: Continuous forward-flowing voice-reactive golden waveform
                         LiveGoldWaveform(
                             amplitude = recState.amplitude,
                             modifier = Modifier
@@ -193,13 +189,13 @@ fun DibburFloatingPill(
                                 .padding(horizontal = 4.dp),
                         )
 
-                        // Right: Check (✓) button to stop & trigger "tran"
+                        // Right: Check (✓) button to stop & trigger Transcribing
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(DibburColors.GoldTint)
-                                .border(1.dp, DibburColors.AntiqueGold.copy(alpha = 0.55f), CircleShape)
+                                .background(palette.goldTint)
+                                .border(1.dp, palette.antiqueGold.copy(alpha = 0.55f), CircleShape)
                                 .clickable(onClick = onCheckTap),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -207,6 +203,7 @@ fun DibburFloatingPill(
                                 progress = 1f,
                                 modifier = Modifier.size(20.dp),
                                 strokeWidthDp = 2.2f,
+                                color = palette.antiqueGold,
                             )
                         }
                     }
@@ -214,7 +211,7 @@ fun DibburFloatingPill(
 
                 PillState.Transcribing::class -> {
                     val tranState = state as? PillState.Transcribing ?: PillState.Transcribing()
-                    val infinite = rememberInfiniteTransition(label = "tran_dots")
+                    val infinite = rememberInfiniteTransition(label = "transcribing_flow")
                     val dotPhase by infinite.animateFloat(
                         initialValue = 0f,
                         targetValue = 4f,
@@ -224,14 +221,15 @@ fun DibburFloatingPill(
                         ),
                         label = "dot_phase",
                     )
-                    val shimmerPhase by infinite.animateFloat(
-                        initialValue = -PI.toFloat(),
-                        targetValue = PI.toFloat(),
+                    // Exact 0..2π linear loop with integer multiplier -> seamless continuous forward flow
+                    val wavePhase by infinite.animateFloat(
+                        initialValue = 0f,
+                        targetValue = (2.0 * PI).toFloat(),
                         animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
+                            animation = tween(durationMillis = 1000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart,
                         ),
-                        label = "shimmer_phase",
+                        label = "shimmer_continuous_phase",
                     )
                     val dots = ".".repeat(dotPhase.toInt().coerceIn(0, 3))
 
@@ -244,35 +242,35 @@ fun DibburFloatingPill(
                     ) {
                         DibburNibLogo(
                             size = 24.dp,
-                            isDark = false,
                             animated = true,
-                            amplitude = 0.18f + 0.12f * sin(shimmerPhase),
+                            amplitude = 0.22f,
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${tranState.label}$dots",
                             fontFamily = DibburSerifFamily,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 18.sp,
-                            color = DibburColors.InkPrimary,
-                            letterSpacing = 0.5.sp,
+                            fontSize = 15.5.sp,
+                            color = palette.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        // Smoothly reversing gold wave shimmer beside "tran"
+                        // Continuous forward-flowing mini gold wave beside "Transcribing..."
                         Canvas(modifier = Modifier.width(34.dp).height(18.dp)) {
                             val cy = size.height * 0.5f
                             val path = Path()
-                            val steps = 28
+                            val steps = 32
                             for (i in 0..steps) {
                                 val t = i.toFloat() / steps
                                 val x = size.width * t
                                 val env = sin(t * PI).toFloat()
-                                val y = cy + sin(t * 10f - shimmerPhase) * (size.height * 0.34f) * env
+                                val y = cy + sin(t * 3.0f * PI.toFloat() - wavePhase) * (size.height * 0.34f) * env
                                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
                             drawPath(
                                 path = path,
-                                color = DibburColors.AntiqueGold,
+                                color = palette.antiqueGold,
                                 style = Stroke(width = 2.2f, cap = StrokeCap.Round),
                             )
                         }
@@ -293,6 +291,7 @@ fun DibburFloatingPill(
                             progress = checkProgress,
                             modifier = Modifier.size(26.dp),
                             strokeWidthDp = 2.6f,
+                            color = palette.antiqueGold,
                         )
                     }
                 }
@@ -311,16 +310,15 @@ fun DibburFloatingPill(
                             fontFamily = DibburSerifFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 24.sp,
-                            color = DibburColors.CrimsonError,
+                            color = palette.crimsonError,
                         )
-                        // Flat crimson horizontal line matching the "Mic Denied" mockup
                         Canvas(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(4.dp),
                         ) {
                             drawLine(
-                                color = DibburColors.CrimsonLine,
+                                color = palette.crimsonLine,
                                 start = Offset(0f, size.height / 2f),
                                 end = Offset(size.width, size.height / 2f),
                                 strokeWidth = 2.6f,
@@ -335,14 +333,15 @@ fun DibburFloatingPill(
 }
 
 /**
- * Smooth, voice-reactive golden sinusoidal waveform that flows forward and seamlessly reverses
- * back to its starting phase with zero abrupt reset.
+ * Voice-reactive golden sinusoidal waveform that flows continuously forward forever without
+ * reversing or jumping — every harmonic uses an exact integer multiple of the 2π phase cycle.
  */
 @Composable
 fun LiveGoldWaveform(
     amplitude: Float,
     modifier: Modifier = Modifier,
 ) {
+    val palette = DibburColors.current
     val smoothedAmp by animateFloatAsState(
         targetValue = amplitude.coerceIn(0.06f, 1f),
         animationSpec = spring(
@@ -352,33 +351,35 @@ fun LiveGoldWaveform(
         label = "waveform_amp",
     )
 
-    val infinite = rememberInfiniteTransition(label = "waveform_phase")
+    val infinite = rememberInfiniteTransition(label = "waveform_continuous")
     val phase by infinite.animateFloat(
-        initialValue = -(1.5 * PI).toFloat(),
-        targetValue = (1.5 * PI).toFloat(),
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            animation = tween(durationMillis = 1050, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "wave_flow_reverse",
+        label = "wave_continuous_phase",
     )
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cy = h * 0.5f
-        val maxAmp = h * 0.37f * (0.28f + 0.72f * smoothedAmp)
+        val maxAmp = h * 0.36f * (0.28f + 0.72f * smoothedAmp)
         val path = Path()
-        val samples = 72
+        val samples = 80
 
         for (i in 0..samples) {
             val t = i.toFloat() / samples
             val x = t * w
             val dist = (t - 0.50f) / 0.30f
             val env = exp(-(dist * dist).toDouble()).toFloat() * sin(t * PI).toFloat()
+            // Exact integer phase multiples (1x, 2x, 3x) => mathematically identical at 0 and 2π!
             val primary = sin(t * 4.5f * PI.toFloat() - phase)
-            val harmonic = 0.30f * sin(t * 7.5f * PI.toFloat() + phase * 0.75f)
-            val y = cy + (primary + harmonic) * maxAmp * env
+            val harmonic = 0.28f * sin(t * 8.0f * PI.toFloat() - 2f * phase)
+            val overtone = 0.12f * sin(t * 11.5f * PI.toFloat() - 3f * phase)
+            val y = cy + (primary + harmonic + overtone) * maxAmp * env
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
 
@@ -386,10 +387,10 @@ fun LiveGoldWaveform(
             path = path,
             brush = Brush.horizontalGradient(
                 colors = listOf(
-                    DibburColors.AntiqueGold.copy(alpha = 0.55f),
-                    DibburColors.AntiqueGold,
-                    DibburColors.AntiqueGoldBright,
-                    DibburColors.AntiqueGold.copy(alpha = 0.6f),
+                    palette.antiqueGold.copy(alpha = 0.55f),
+                    palette.antiqueGold,
+                    palette.antiqueGoldBright,
+                    palette.antiqueGold.copy(alpha = 0.6f),
                 ),
             ),
             style = Stroke(
@@ -406,7 +407,7 @@ fun GoldCheckmarkCanvas(
     progress: Float,
     modifier: Modifier = Modifier,
     strokeWidthDp: Float = 2.4f,
-    color: Color = DibburColors.AntiqueGold,
+    color: Color = DibburColors.current.antiqueGold,
 ) {
     Canvas(modifier = modifier) {
         val p1 = Offset(size.width * 0.16f, size.height * 0.52f)
